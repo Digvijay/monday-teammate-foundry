@@ -1,0 +1,28 @@
+{
+  "name": "purchase_request",
+  "strict": true,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["requestId", "siteCode", "requestedBy", "costCenter", "items"],
+    "properties": {
+      "requestId": { "type": "string", "description": "Lowercase UUID v4. Reuse it as X-Idempotency-Key." },
+      "siteCode": { "type": "string" },
+      "requestedBy": { "type": "string", "description": "Requester email address." },
+      "costCenter": { "type": "string", "description": "Format CC-0000. Never invent one." },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sku", "quantity", "neededBy"],
+          "properties": {
+            "sku": { "type": "string" },
+            "quantity": { "type": "integer", "description": "Shortfall only: requested - max(onHand - reserved, 0)." },
+            "neededBy": { "type": "string", "description": "ISO date YYYY-MM-DD." }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,632 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "11138207033732408099"
+    }
+  },
+  "parameters": {
+    "environmentName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 32,
+      "metadata": {
+        "description": "Lab identifier. Use one environment per participant or pair."
+      }
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "Explicit region supporting the selected model and Foundry Agent Service."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "Object ID of the participant or group to receive Foundry User. No directory lookup is performed."
+      }
+    },
+    "principalType": {
+      "type": "string",
+      "defaultValue": "User",
+      "allowedValues": [
+        "User",
+        "Group",
+        "ServicePrincipal"
+      ]
+    },
+    "modelName": {
+      "type": "string",
+      "metadata": {
+        "description": "Model name. Confirm availability, lifecycle and quota before deploying."
+      }
+    },
+    "modelVersion": {
+      "type": "string",
+      "metadata": {
+        "description": "Explicit model version. Change deliberately and re-run evaluations."
+      }
+    },
+    "agentModelName": {
+      "type": "string",
+      "metadata": {
+        "description": "Agent model, selected and evaluated separately from the graph/KB model."
+      }
+    },
+    "agentModelVersion": {
+      "type": "string",
+      "metadata": {
+        "description": "Explicit agent model version. Re-evaluate after changing it."
+      }
+    },
+    "modelSku": {
+      "type": "string",
+      "defaultValue": "GlobalStandard",
+      "allowedValues": [
+        "GlobalStandard",
+        "DataZoneStandard",
+        "Standard"
+      ],
+      "metadata": {
+        "description": "GlobalStandard can process outside the resource region. Review data requirements."
+      }
+    },
+    "modelCapacity": {
+      "type": "int",
+      "defaultValue": 30,
+      "minValue": 1,
+      "maxValue": 100,
+      "metadata": {
+        "description": "Capacity units per chat deployment (1 unit = 1,000 tokens/minute). 30 is plenty for one person or pair."
+      }
+    },
+    "embeddingSku": {
+      "type": "string",
+      "defaultValue": "DataZoneStandard",
+      "allowedValues": [
+        "GlobalStandard",
+        "DataZoneStandard",
+        "Standard"
+      ],
+      "metadata": {
+        "description": "Embedding deployment SKU, verified against regional availability."
+      }
+    },
+    "extraTags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Additional approved tags. No tenant-policy exception is enabled by default."
+      }
+    },
+    "apiLocation": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional region for the Materials API App Service. Empty uses the main location. Set it if App Service reports no capacity."
+      }
+    },
+    "apiSku": {
+      "type": "string",
+      "defaultValue": "B1",
+      "allowedValues": [
+        "B1",
+        "B2",
+        "S1",
+        "P0v3",
+        "P1v3"
+      ],
+      "metadata": {
+        "description": "App Service plan SKU for the Materials API. Change it if the region reports no capacity for B1."
+      }
+    }
+  },
+  "variables": {
+    "apiRegion": "[if(empty(parameters('apiLocation')), parameters('location'), parameters('apiLocation'))]",
+    "token": "[uniqueString(resourceGroup().id, parameters('environmentName'))]",
+    "tags": "[union(parameters('extraTags'), createObject('azd-env-name', parameters('environmentName'), 'workload', 'integration-rescue'))]",
+    "foundryUserRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '53ca6127-db72-4b80-b1b0-d745d6d5456d')]",
+    "projectManagerRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'eadc314b-1a2d-4efa-be10-5d325db5065e')]",
+    "blobReaderRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1')]",
+    "blobContributorRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]",
+    "searchReaderRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '1407120a-92aa-4202-b7e9-c0e197c71c8f')]",
+    "searchContributorRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '8ebe5a00-799e-43f5-93ac-243d3dce84a7')]",
+    "searchServiceRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7ca78c08-252a-4471-8644-bb5ff32d4ba0')]",
+    "cognitiveUserRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908')]",
+    "openAIUserRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')]",
+    "readerRole": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('principalId'), variables('readerRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('readerRole')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "[parameters('principalType')]"
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "name": "[format('strescue{0}', variables('token'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "kind": "StorageV2",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "properties": {
+        "allowBlobPublicAccess": false,
+        "allowSharedKeyAccess": false,
+        "supportsHttpsTrafficOnly": true,
+        "minimumTlsVersion": "TLS1_2",
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}', format('strescue{0}', variables('token')), 'default')]",
+      "properties": {
+        "isVersioningEnabled": false,
+        "deleteRetentionPolicy": {
+          "enabled": true,
+          "days": 7
+        },
+        "containerDeleteRetentionPolicy": {
+          "enabled": true,
+          "days": 7
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}/{2}', format('strescue{0}', variables('token')), 'default', 'corpus')]",
+      "properties": {
+        "publicAccess": "None"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', format('strescue{0}', variables('token')), 'default')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Search/searchServices",
+      "apiVersion": "2025-05-01",
+      "name": "[format('srch-rescue-{0}', variables('token'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "sku": {
+        "name": "standard"
+      },
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "replicaCount": 1,
+        "partitionCount": 1,
+        "hostingMode": "Default",
+        "publicNetworkAccess": "enabled",
+        "disableLocalAuth": true,
+        "semanticSearch": "standard"
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "name": "[format('log-rescue-{0}', variables('token'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "sku": {
+          "name": "PerGB2018"
+        },
+        "retentionInDays": 30,
+        "workspaceCapping": {
+          "dailyQuotaGb": 1
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/components",
+      "apiVersion": "2020-02-02",
+      "name": "[format('appi-rescue-{0}', variables('token'))]",
+      "location": "[parameters('location')]",
+      "kind": "web",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "Application_Type": "web",
+        "WorkspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', format('log-rescue-{0}', variables('token')))]",
+        "RetentionInDays": 30,
+        "IngestionMode": "LogAnalytics"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces', format('log-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts",
+      "apiVersion": "2025-06-01",
+      "name": "[format('ai-rescue-{0}', variables('token'))]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "kind": "AIServices",
+      "sku": {
+        "name": "S0"
+      },
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "customSubDomainName": "[format('ai-rescue-{0}', variables('token'))]",
+        "allowProjectManagement": true,
+        "disableLocalAuth": true,
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/projects",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', format('ai-rescue-{0}', variables('token')), 'rescue')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "displayName": "Integration Rescue",
+        "description": "Synthetic incident investigation with Foundry IQ, Toolboxes and learner-built entity graphs."
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-review')]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', format('ai-rescue-{0}', variables('token')), 'rescue-chat')]",
+      "sku": {
+        "name": "[parameters('modelSku')]",
+        "capacity": "[parameters('modelCapacity')]"
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "[parameters('modelName')]",
+          "version": "[parameters('modelVersion')]"
+        },
+        "versionUpgradeOption": "NoAutoUpgrade"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), parameters('principalId'), variables('foundryUserRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('foundryUserRole')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "[parameters('principalType')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), parameters('principalId'), variables('projectManagerRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('projectManagerRole')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "[parameters('principalType')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', format('ai-rescue-{0}', variables('token')), 'rescue-embedding')]",
+      "sku": {
+        "name": "[parameters('embeddingSku')]",
+        "capacity": 1
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "text-embedding-3-small",
+          "version": "1"
+        },
+        "versionUpgradeOption": "NoAutoUpgrade"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-chat')]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', format('ai-rescue-{0}', variables('token')), 'rescue-review')]",
+      "sku": {
+        "name": "[parameters('modelSku')]",
+        "capacity": "[parameters('modelCapacity')]"
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "[parameters('agentModelName')]",
+          "version": "[parameters('agentModelVersion')]"
+        },
+        "versionUpgradeOption": "NoAutoUpgrade",
+        "raiPolicyName": "Microsoft.DefaultV2"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-embedding')]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "searchModelRoles",
+        "count": "[length(createArray(variables('cognitiveUserRole'), variables('openAIUserRole')))]"
+      },
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), createArray(variables('cognitiveUserRole'), variables('openAIUserRole'))[copyIndex()])]",
+      "properties": {
+        "roleDefinitionId": "[createArray(variables('cognitiveUserRole'), variables('openAIUserRole'))[copyIndex()]]",
+        "principalId": "[reference(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), '2025-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), variables('blobReaderRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('blobReaderRole')]",
+        "principalId": "[reference(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), '2025-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), parameters('principalId'), variables('blobContributorRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('blobContributorRole')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "[parameters('principalType')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "participantSearchRoles",
+        "count": "[length(createArray(variables('searchContributorRole'), variables('searchServiceRole')))]"
+      },
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), parameters('principalId'), createArray(variables('searchContributorRole'), variables('searchServiceRole'))[copyIndex()])]",
+      "properties": {
+        "roleDefinitionId": "[createArray(variables('searchContributorRole'), variables('searchServiceRole'))[copyIndex()]]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "[parameters('principalType')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), variables('searchReaderRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('searchReaderRole')]",
+        "principalId": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), '2025-06-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue')]",
+        "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), variables('foundryUserRole'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('foundryUserRole')]",
+        "principalId": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), '2025-06-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2023-12-01",
+      "name": "[format('plan-rescue-{0}', variables('token'))]",
+      "location": "[variables('apiRegion')]",
+      "tags": "[variables('tags')]",
+      "kind": "linux",
+      "sku": {
+        "name": "[parameters('apiSku')]"
+      },
+      "properties": {
+        "reserved": true
+      }
+    },
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2023-12-01",
+      "name": "[format('app-materials-{0}', variables('token'))]",
+      "location": "[variables('apiRegion')]",
+      "tags": "[union(variables('tags'), createObject('azd-service-name', 'materials-api'))]",
+      "kind": "app,linux",
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', format('plan-rescue-{0}', variables('token')))]",
+        "httpsOnly": true,
+        "siteConfig": {
+          "linuxFxVersion": "PYTHON|3.12",
+          "appCommandLine": "python app.py",
+          "minTlsVersion": "1.2",
+          "appSettings": [
+            {
+              "name": "PORT",
+              "value": "8000"
+            },
+            {
+              "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
+              "value": "false"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/serverfarms', format('plan-rescue-{0}', variables('token')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "AZURE_RESOURCE_GROUP": {
+      "type": "string",
+      "value": "[resourceGroup().name]"
+    },
+    "AZURE_SUBSCRIPTION_ID": {
+      "type": "string",
+      "value": "[subscription().subscriptionId]"
+    },
+    "RESCUE_ENVIRONMENT": {
+      "type": "string",
+      "value": "[parameters('environmentName')]"
+    },
+    "FOUNDRY_ACCOUNT_RESOURCE_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]"
+    },
+    "FOUNDRY_PROJECT_RESOURCE_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue')]"
+    },
+    "FOUNDRY_MODEL_DEPLOYMENT_NAME": {
+      "type": "string",
+      "value": "rescue-chat"
+    },
+    "FOUNDRY_MODEL_NAME": {
+      "type": "string",
+      "value": "[parameters('modelName')]"
+    },
+    "FOUNDRY_AGENT_MODEL_DEPLOYMENT_NAME": {
+      "type": "string",
+      "value": "rescue-review"
+    },
+    "FOUNDRY_MODEL_ENDPOINT": {
+      "type": "string",
+      "value": "[format('https://{0}.openai.azure.com', format('ai-rescue-{0}', variables('token')))]"
+    },
+    "EMBEDDING_DEPLOYMENT_NAME": {
+      "type": "string",
+      "value": "rescue-embedding"
+    },
+    "SEARCH_ENDPOINT": {
+      "type": "string",
+      "value": "[format('https://{0}.search.windows.net', format('srch-rescue-{0}', variables('token')))]"
+    },
+    "SEARCH_RESOURCE_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]"
+    },
+    "STORAGE_ACCOUNT_RESOURCE_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]"
+    },
+    "STORAGE_BLOB_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), '2023-05-01').primaryEndpoints.blob]"
+    },
+    "STORAGE_CONTAINER_NAME": {
+      "type": "string",
+      "value": "corpus"
+    },
+    "FOUNDRY_PROJECT_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), '2025-06-01').endpoints['AI Foundry API']]"
+    },
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Insights/components', format('appi-rescue-{0}', variables('token'))), '2020-02-02').ConnectionString]"
+    },
+    "APPLICATIONINSIGHTS_RESOURCE_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Insights/components', format('appi-rescue-{0}', variables('token')))]"
+    },
+    "MATERIALS_API_URL": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.Web/sites', format('app-materials-{0}', variables('token'))), '2023-12-01').defaultHostName)]"
+    },
+    "WORKSHOP_RESOURCE_IDS": {
+      "type": "array",
+      "value": [
+        "[resourceId('Microsoft.Web/serverfarms', format('plan-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.Web/sites', format('app-materials-{0}', variables('token')))]",
+        "[resourceId('Microsoft.Authorization/roleAssignments', guid(resourceGroup().id, parameters('principalId'), variables('readerRole')))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token')))]",
+        "[resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-embedding')]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-review')]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), parameters('principalId'), variables('projectManagerRole')))]",
+        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), variables('blobReaderRole')))]",
+        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', format('strescue{0}', variables('token'))), parameters('principalId'), variables('blobContributorRole')))]",
+        "[extensionResourceId(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), variables('searchReaderRole')))]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), createArray(variables('cognitiveUserRole'), variables('openAIUserRole'))[0]))]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), createArray(variables('cognitiveUserRole'), variables('openAIUserRole'))[1]))]",
+        "[extensionResourceId(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), parameters('principalId'), createArray(variables('searchContributorRole'), variables('searchServiceRole'))[0]))]",
+        "[extensionResourceId(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Search/searchServices', format('srch-rescue-{0}', variables('token'))), parameters('principalId'), createArray(variables('searchContributorRole'), variables('searchServiceRole'))[1]))]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), parameters('principalId'), variables('foundryUserRole')))]",
+        "[extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token'))), resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue'), variables('foundryUserRole')))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', format('ai-rescue-{0}', variables('token')), 'rescue-chat')]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', format('ai-rescue-{0}', variables('token')), 'rescue')]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', format('ai-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.Insights/components', format('appi-rescue-{0}', variables('token')))]",
+        "[resourceId('Microsoft.OperationalInsights/workspaces', format('log-rescue-{0}', variables('token')))]"
+      ]
+    }
+  }
+}

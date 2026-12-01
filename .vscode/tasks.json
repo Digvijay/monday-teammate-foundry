@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Preflight",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["workshop/scripts/preflight.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Start investigation (offline replay)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "integration_rescue", "investigate", "--mode", "offline"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Finish setup (save infrastructure target only)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["workshop/scripts/deployment.py", "finish"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Preview Foundry investigation request (no inference)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["workshop/scripts/deployment.py", "investigate"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Evaluate (offline replay)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "integration_rescue", "evaluate", "--mode", "offline"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Check implementation",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "pytest", "-q"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

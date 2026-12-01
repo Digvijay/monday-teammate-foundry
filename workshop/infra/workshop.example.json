@@ -1,0 +1,50 @@
+{
+  "eventName": "foundry-day",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "subscriptionId": "00000000-0000-0000-0000-000000000002",
+  "location": "swedencentral",
+  "expiresOn": "2027-01-31",
+  "parameters": {
+    "modelName": "gpt-5.4-mini",
+    "modelVersion": "2026-03-17",
+    "agentModelName": "gpt-5.6-luna",
+    "agentModelVersion": "2026-07-09",
+    "modelSku": "DataZoneStandard",
+    "modelCapacity": 30,
+    "embeddingSku": "DataZoneStandard",
+    "apiSku": "B1"
+  },
+  "tags": {},
+  "labs": [
+    {
+      "name": "pair01",
+      "principalId": "00000000-0000-0000-0000-000000000011",
+      "principalType": "Group",
+      "signInHint": "Use your work account already added to the pair01 Entra group."
+    },
+    {
+      "name": "pair02",
+      "principalId": "00000000-0000-0000-0000-000000000012",
+      "principalType": "Group",
+      "signInHint": "Use your work account already added to the pair02 Entra group."
+    },
+    {
+      "name": "pair03",
+      "principalId": "00000000-0000-0000-0000-000000000013",
+      "principalType": "Group",
+      "signInHint": "Use your work account already added to the pair03 Entra group."
+    },
+    {
+      "name": "pair04",
+      "principalId": "00000000-0000-0000-0000-000000000014",
+      "principalType": "Group",
+      "signInHint": "Use your work account already added to the pair04 Entra group."
+    },
+    {
+      "name": "pair05",
+      "principalId": "00000000-0000-0000-0000-000000000015",
+      "principalType": "Group",
+      "signInHint": "Use your work account already added to the pair05 Entra group."
+    }
+  ]
+}

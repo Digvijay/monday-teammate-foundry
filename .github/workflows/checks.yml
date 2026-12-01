@@ -1,0 +1,32 @@
+name: Local workshop checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  helpers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Install test dependencies
+        run: uv sync
+      - name: Test without Azure credentials
+        run: uv run pytest -q workshop/tests
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Select compiler
+        run: az bicep install --version v0.49.2
+      - name: Compile Bicep and check portal template parity
+        run: python workshop/scripts/check_infra.py

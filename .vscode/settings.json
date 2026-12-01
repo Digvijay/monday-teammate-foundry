@@ -1,0 +1,5 @@
+{
+  "rest-client.followredirect": false,
+  "rest-client.rememberCookiesForSubsequentRequests": false,
+  "rest-client.timeoutinmilliseconds": 120000
+}

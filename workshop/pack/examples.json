@@ -1,0 +1,35 @@
+{
+  "validStockResponse": {
+    "sku": "STL-12MM",
+    "siteCode": "STHLM-01",
+    "onHand": 40,
+    "reserved": 15,
+    "unit": "pcs",
+    "reorderPoint": 20
+  },
+  "validPurchaseRequest": {
+    "requestId": "11111111-2222-4333-8444-555555555555",
+    "siteCode": "STHLM-01",
+    "requestedBy": "anna.berg@example.com",
+    "costCenter": "CC-4100",
+    "items": [
+      {
+        "sku": "STL-12MM",
+        "quantity": 35,
+        "neededBy": "2026-12-10"
+      }
+    ]
+  },
+  "brokenPurchaseRequest": {
+    "requestId": "not-a-uuid",
+    "siteCode": "STHLM-01",
+    "requestedBy": "anna.berg@example.com",
+    "items": [
+      {
+        "sku": "STL-12MM",
+        "quantity": -5,
+        "neededBy": "next Friday"
+      }
+    ]
+  }
+}

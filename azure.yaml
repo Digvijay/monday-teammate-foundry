@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://aka.ms/azure-dev-cli-apps.schema.json
+name: monday-teammate
+resourceGroup: ${AZURE_RESOURCE_GROUP}
+infra:
+  provider: bicep
+  path: workshop/infra
+  module: main
+services:
+  materials-api:
+    project: workshop/api
+    language: python
+    host: appservice
+hooks:
+  preprovision:
+    windows:
+      shell: pwsh
+      run: python workshop/scripts/deployment.py preflight
+    posix:
+      shell: sh
+      run: python workshop/scripts/deployment.py preflight
+  postprovision:
+    windows:
+      shell: pwsh
+      run: python workshop/scripts/deployment.py finish
+    posix:
+      shell: sh
+      run: python workshop/scripts/deployment.py finish
